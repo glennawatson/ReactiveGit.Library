@@ -29,7 +29,7 @@ public class RepositoryCreatorTests
         finally
         {
             manager?.Dispose();
-            TemporaryGitRepository.DeleteDirectory(directory);
+            await TemporaryGitRepository.DeleteDirectoryAsync(directory);
         }
     }
 
@@ -50,7 +50,7 @@ public class RepositoryCreatorTests
         }
         finally
         {
-            TemporaryGitRepository.DeleteDirectory(directory);
+            await TemporaryGitRepository.DeleteDirectoryAsync(directory);
         }
     }
 
