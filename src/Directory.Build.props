@@ -5,6 +5,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/glennawatson/ReactiveGit.Library</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <Authors>Glenn Watson and Contributors</Authors>
     <Owners>glennawatson</Owners>
     <PackageDescription>Runs git commands and exposes the results as observables.</PackageDescription>
@@ -68,6 +69,7 @@
   <ItemGroup Condition="'$(IsTestProject)' != 'true'">
     <None Include="$(MSBuildThisFileDirectory)..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" />
+    <None Include="$(MSBuildThisFileDirectory)..\icons\ReactiveGitLibraryIcon.png" Pack="true" PackagePath="icon.png" Visible="false" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(IsTestProject)' != 'true'">
