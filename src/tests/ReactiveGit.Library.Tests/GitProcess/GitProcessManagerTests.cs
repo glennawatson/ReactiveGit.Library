@@ -136,7 +136,7 @@ public class GitProcessManagerTests
         }
         finally
         {
-            TemporaryGitRepository.DeleteDirectory(directory);
+            await TemporaryGitRepository.DeleteDirectoryAsync(directory);
         }
     }
 }

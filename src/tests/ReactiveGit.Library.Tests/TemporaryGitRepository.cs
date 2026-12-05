@@ -15,6 +15,15 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
     /// <summary>The git command that sets repository configuration.</summary>
     private const string ConfigCommand = "config";
 
+    /// <summary>The git configuration value that turns a setting off.</summary>
+    private const string FalseValue = "false";
+
+    /// <summary>The longest time to keep retrying a directory delete.</summary>
+    private static readonly TimeSpan DeleteTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>The pause between directory delete attempts.</summary>
+    private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(200);
+
     /// <summary>Initializes a new instance of the <see cref="TemporaryGitRepository"/> class.</summary>
     /// <param name="path">The working tree directory.</param>
     private TemporaryGitRepository(string path)
@@ -30,11 +39,10 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
     internal GitProcessManager Process { get; }
 
     /// <inheritdoc/>
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         Process.Dispose();
-        DeleteDirectory(Path);
-        return ValueTask.CompletedTask;
+        await DeleteDirectoryAsync(Path);
     }
 
     /// <summary>Creates an empty directory under the temporary folder.</summary>
@@ -46,7 +54,7 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
         return path;
     }
 
-    /// <summary>Creates a repository on a <c>main</c> branch with a test identity and signing turned off.</summary>
+    /// <summary>Creates a repository on a <c>main</c> branch with a test identity, and signing and background maintenance turned off.</summary>
     /// <param name="cancellationToken">Cancels the setup.</param>
     /// <returns>The repository.</returns>
     internal static async Task<TemporaryGitRepository> CreateAsync(CancellationToken cancellationToken)
@@ -55,26 +63,38 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
         await repository.GitAsync(["init", "--initial-branch=main"], cancellationToken);
         await repository.GitAsync([ConfigCommand, "user.name", "Test User"], cancellationToken);
         await repository.GitAsync([ConfigCommand, "user.email", "test@example.com"], cancellationToken);
-        await repository.GitAsync([ConfigCommand, "commit.gpgsign", "false"], cancellationToken);
-        await repository.GitAsync([ConfigCommand, "tag.gpgsign", "false"], cancellationToken);
+        await repository.GitAsync([ConfigCommand, "commit.gpgsign", FalseValue], cancellationToken);
+        await repository.GitAsync([ConfigCommand, "tag.gpgsign", FalseValue], cancellationToken);
+
+        // Stop git from starting background maintenance that would keep files open after a test ends.
+        await repository.GitAsync([ConfigCommand, "gc.auto", "0"], cancellationToken);
+        await repository.GitAsync([ConfigCommand, "maintenance.auto", FalseValue], cancellationToken);
+        await repository.GitAsync([ConfigCommand, "core.fsmonitor", FalseValue], cancellationToken);
         return repository;
     }
 
-    /// <summary>Deletes a directory tree, clearing read-only flags that git sets on object files.</summary>
+    /// <summary>
+    /// Deletes a directory tree, clearing read-only flags that git sets on object files. On Windows a file can stay
+    /// locked for a moment after the process that used it exits, for example while antivirus scans it, so the delete
+    /// is retried until it succeeds or a short time limit passes.
+    /// </summary>
     /// <param name="path">The directory.</param>
-    internal static void DeleteDirectory(string path)
+    /// <returns>A task that completes when the directory is gone.</returns>
+    internal static async Task DeleteDirectoryAsync(string path)
     {
-        if (!Directory.Exists(path))
+        using var timeout = new CancellationTokenSource(DeleteTimeout);
+        while (true)
         {
-            return;
+            try
+            {
+                DeleteDirectoryOnce(path);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !timeout.IsCancellationRequested)
+            {
+                await Task.Delay(DeleteRetryDelay, CancellationToken.None);
+            }
         }
-
-        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        Directory.Delete(path, recursive: true);
     }
 
     /// <summary>Runs git in the repository.</summary>
@@ -108,4 +128,21 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Task WriteFileAsync(string fileName, string content, CancellationToken cancellationToken) =>
         File.WriteAllTextAsync(System.IO.Path.Combine(Path, fileName), content, cancellationToken);
+
+    /// <summary>Makes one attempt to delete a directory tree.</summary>
+    /// <param name="path">The directory.</param>
+    private static void DeleteDirectoryOnce(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(path, recursive: true);
+    }
 }
