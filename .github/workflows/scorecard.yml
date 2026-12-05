@@ -1,7 +1,7 @@
 name: OpenSSF Scorecard
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths: ['.github/workflows/**', '.github/actions/**', 'SECURITY.md']
   schedule:
     - cron: '11 6 * * 3'

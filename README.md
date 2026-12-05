@@ -214,6 +214,6 @@ To report a bug, request a feature or submit a pull request, see the [contributo
 
 ## Licence
 
-ReactiveGit.Library is [MIT licensed](https://github.com/glennawatson/ReactiveGit.Library/blob/master/LICENSE).
+ReactiveGit.Library is [MIT licensed](https://github.com/glennawatson/ReactiveGit.Library/blob/main/LICENSE).
 
 See [GitHub releases](https://github.com/glennawatson/ReactiveGit.Library/releases) for version notes, source commits and NuGet downloads.

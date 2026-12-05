@@ -1,4 +1,4 @@
-<!-- Read the [Contribute guide](https://github.com/glennawatson/ReactiveGit.Library/blob/master/CONTRIBUTING.md) before opening a PR. -->
+<!-- Read the [Contribute guide](https://github.com/glennawatson/ReactiveGit.Library/blob/main/CONTRIBUTING.md) before opening a PR. -->
 <!-- Give this PR a title that follows [Conventional Commits](https://www.conventionalcommits.org/), e.g. `fix: keep the text layer aligned after rotation`. -->
 <!-- Two people read this: the reviewer, and a user who followed a link here from the release notes.
      Fill in each section and keep it in proportion. A new subsystem earns more bullets; it never
@@ -31,7 +31,7 @@
      Screenshots, traces and links go here. -->
 
 ## Checklist
-- [ ] I have read the [Contribute guide](https://github.com/glennawatson/ReactiveGit.Library/blob/master/CONTRIBUTING.md)
+- [ ] I have read the [Contribute guide](https://github.com/glennawatson/ReactiveGit.Library/blob/main/CONTRIBUTING.md)
 - [ ] The PR title follows [Conventional Commits](https://www.conventionalcommits.org/)
 - [ ] Tests cover this change, or the summary says why they do not
 - [ ] New or changed public API has XML documentation
