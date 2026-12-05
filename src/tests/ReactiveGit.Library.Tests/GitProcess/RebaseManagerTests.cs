@@ -2,12 +2,11 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.Core.Model;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -45,11 +44,11 @@ public class RebaseManagerTests
         using var branches = new BranchManager(repository.Process);
         var rebase = new RebaseManager(repository.Process, branches);
 
-        _ = await rebase.Rebase(Main).ToTask(cancellationToken);
+        _ = await rebase.Rebase(Main).LastAsync(cancellationToken);
         var parent = await repository.GitAsync(["rev-parse", "HEAD~1"], cancellationToken);
 
         await Assert.That(parent).IsEquivalentTo([mainHead]);
-        await Assert.That(await rebase.IsRebaseInProgress().ToTask(cancellationToken)).IsFalse();
+        await Assert.That(await rebase.IsRebaseInProgress().LastAsync(cancellationToken)).IsFalse();
     }
 
     /// <summary>Verifies that a conflicting rebase stops in progress with conflicts, and abort ends it.</summary>
@@ -68,11 +67,11 @@ public class RebaseManagerTests
         using var branches = new BranchManager(repository.Process);
         var rebase = new RebaseManager(repository.Process, branches);
 
-        await Assert.That(async () => await rebase.Rebase(Main).ToTask(cancellationToken)).Throws<GitProcessException>();
-        var inProgress = await rebase.IsRebaseInProgress().ToTask(cancellationToken);
-        var conflicts = await rebase.HasConflicts().ToTask(cancellationToken);
-        _ = await rebase.Abort().ToTask(cancellationToken);
-        var afterAbort = await rebase.IsRebaseInProgress().ToTask(cancellationToken);
+        await Assert.That(async () => await rebase.Rebase(Main).LastAsync(cancellationToken)).Throws<GitProcessException>();
+        var inProgress = await rebase.IsRebaseInProgress().LastAsync(cancellationToken);
+        var conflicts = await rebase.HasConflicts().LastAsync(cancellationToken);
+        _ = await rebase.Abort().LastAsync(cancellationToken);
+        var afterAbort = await rebase.IsRebaseInProgress().LastAsync(cancellationToken);
 
         await Assert.That(inProgress).IsTrue();
         await Assert.That(conflicts).IsTrue();
@@ -92,7 +91,7 @@ public class RebaseManagerTests
         using var branches = new BranchManager(repository.Process);
         var rebase = new RebaseManager(repository.Process, branches);
 
-        await Assert.That(async () => await rebase.Rebase(Main).ToTask(cancellationToken)).ThrowsException();
+        await Assert.That(async () => await rebase.Rebase(Main).LastAsync(cancellationToken)).ThrowsException();
     }
 
     /// <summary>Verifies that squashing replaces every commit after the start commit with one commit.</summary>
@@ -107,9 +106,9 @@ public class RebaseManagerTests
         _ = await repository.CommitFileAsync("c.txt", "c", "three", cancellationToken);
         using var branches = new BranchManager(repository.Process);
         var rebase = new RebaseManager(repository.Process, branches);
-        var history = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).ToList().ToTask(cancellationToken);
+        var history = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).CollectList().LastAsync(cancellationToken);
 
-        _ = await rebase.Squash("squashed", history[^1]).ToTask(cancellationToken);
+        _ = await rebase.Squash("squashed", history[^1]).LastAsync(cancellationToken);
         var subjects = await repository.GitAsync(["log", "--format=%s"], cancellationToken);
         var files = await repository.GitAsync(["ls-files"], cancellationToken);
 

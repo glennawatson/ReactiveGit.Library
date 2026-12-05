@@ -2,8 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -22,7 +22,7 @@ public class RepositoryCreatorTests
         {
             var creator = new RepositoryCreator(path => manager = new(path));
 
-            _ = await creator.CreateRepository(directory).ToTask(cancellationToken);
+            _ = await creator.CreateRepository(directory).LastAsync(cancellationToken);
 
             await Assert.That(Directory.Exists(Path.Combine(directory, ".git"))).IsTrue();
         }
@@ -45,7 +45,7 @@ public class RepositoryCreatorTests
             await File.WriteAllTextAsync(Path.Combine(directory, "existing.txt"), "x", cancellationToken);
             var creator = new RepositoryCreator(static path => new GitProcessManager(path));
 
-            await Assert.That(async () => await creator.CreateRepository(directory).ToTask(cancellationToken)).ThrowsException();
+            await Assert.That(async () => await creator.CreateRepository(directory).LastAsync(cancellationToken)).ThrowsException();
             await Assert.That(Directory.Exists(Path.Combine(directory, ".git"))).IsFalse();
         }
         finally
@@ -63,6 +63,6 @@ public class RepositoryCreatorTests
         var directory = Path.Combine(Path.GetTempPath(), "reactivegit-tests", Guid.NewGuid().ToString("N"));
         var creator = new RepositoryCreator(static path => new GitProcessManager(path));
 
-        await Assert.That(async () => await creator.CreateRepository(directory).ToTask(cancellationToken)).ThrowsException();
+        await Assert.That(async () => await creator.CreateRepository(directory).LastAsync(cancellationToken)).ThrowsException();
     }
 }

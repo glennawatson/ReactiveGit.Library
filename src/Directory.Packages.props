@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageVersion Include="MinVer" Version="8.0.0" />
-    <PackageVersion Include="System.Reactive" Version="7.0.0" />
+    <PackageVersion Include="ReactiveUI.Primitives" Version="10.4.0" />
   </ItemGroup>
 
   <ItemGroup>

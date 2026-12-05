@@ -2,10 +2,10 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
 using ReactiveGit.Library.Core.ExtensionMethods;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -25,7 +25,7 @@ public sealed class GitObjectManager : IGitObjectManager
     }
 
     /// <inheritdoc/>
-    public IObservable<Unit> Reset(IGitIdObject gitObject, ResetMode resetMode)
+    public IObservable<RxVoid> Reset(IGitIdObject gitObject, ResetMode resetMode)
     {
         ArgumentNullException.ThrowIfNull(gitObject);
 
@@ -41,7 +41,7 @@ public sealed class GitObjectManager : IGitObjectManager
     }
 
     /// <inheritdoc/>
-    public IObservable<Unit> Checkout(IGitIdObject gitObject, bool force)
+    public IObservable<RxVoid> Checkout(IGitIdObject gitObject, bool force)
     {
         ArgumentNullException.ThrowIfNull(gitObject);
 

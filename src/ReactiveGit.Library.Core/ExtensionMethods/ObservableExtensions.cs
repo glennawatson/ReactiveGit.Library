@@ -2,8 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
-using System.Reactive.Linq;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.Core.ExtensionMethods;
 
@@ -15,12 +15,12 @@ public static class ObservableExtensions
     /// <param name="source">The source sequence.</param>
     extension<T>(IObservable<T> source)
     {
-        /// <summary>Ignores the values of a sequence and emits a single <see cref="Unit"/> when it completes.</summary>
+        /// <summary>Ignores the values of a sequence and emits a single <see cref="RxVoid"/> when it completes.</summary>
         /// <returns>A sequence that emits once when the source completes, or fails when the source fails.</returns>
-        public IObservable<Unit> WhenDone()
+        public IObservable<RxVoid> WhenDone()
         {
             ArgumentNullException.ThrowIfNull(source);
-            return source.IgnoreElements().Select(static _ => Unit.Default).Concat(Observable.Return(Unit.Default));
+            return source.IgnoreValues().Map(static _ => RxVoid.Default).Chain(Signal.Emit(RxVoid.Default));
         }
     }
 
@@ -31,14 +31,14 @@ public static class ObservableExtensions
         /// <summary>Runs a follow-up operation only when the condition sequence produces <see langword="true"/>.</summary>
         /// <param name="toCompleteObservable">The operation to run.</param>
         /// <returns>A sequence that emits once after the operation completes, or completes without a value when the condition is <see langword="false"/>.</returns>
-        public IObservable<Unit> CompleteIfTrue(IObservable<Unit> toCompleteObservable)
+        public IObservable<RxVoid> CompleteIfTrue(IObservable<RxVoid> toCompleteObservable)
         {
             ArgumentNullException.ThrowIfNull(canCompleteObservable);
             ArgumentNullException.ThrowIfNull(toCompleteObservable);
 
             return canCompleteObservable
                 .Take(1)
-                .SelectMany(proceed => proceed ? toCompleteObservable.WhenDone() : Observable.Empty<Unit>());
+                .FlatMap(proceed => proceed ? toCompleteObservable.WhenDone() : Signal.None<RxVoid>());
         }
     }
 }

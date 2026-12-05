@@ -2,9 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -26,7 +25,7 @@ public class RefLogManagerTests
         var second = await repository.CommitFileAsync("b.txt", "b", "second: detail", cancellationToken);
         var refLog = new RefLogManager(repository.Process);
 
-        var entries = await refLog.GetRefLog(new("main", false, true)).ToList().ToTask(cancellationToken);
+        var entries = await refLog.GetRefLog(new("main", false, true)).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(entries).Count().IsEqualTo(EntriesAfterTwoCommits);
         await Assert.That(entries[0].Sha).IsEqualTo(second);

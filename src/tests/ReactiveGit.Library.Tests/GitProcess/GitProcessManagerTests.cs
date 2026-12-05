@@ -2,10 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -54,7 +53,7 @@ public class GitProcessManagerTests
         var lines = await repository.Process
             .RunGit(["hash-object", "--stdin"], GitRunOptions.Default with { StandardInput = "hello\n" })
             .ToList()
-            .ToTask(cancellationToken);
+            .LastAsync(cancellationToken);
 
         // The blob hash of "hello\n" is fixed by git's object format.
         await Assert.That(lines).IsEquivalentTo(["ce013625030ba8dba906f756967f9e9ca394464a"]);
@@ -85,7 +84,7 @@ public class GitProcessManagerTests
         var published = new List<string>();
         using var subscription = repository.Process.GitOutput.Subscribe(published.Add);
 
-        _ = await repository.Process.RunGit([VersionArgument], GitRunOptions.Shown).ToList().ToTask(cancellationToken);
+        _ = await repository.Process.RunGit([VersionArgument], GitRunOptions.Shown).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(published).Contains(static line => line.StartsWith("execute: git ", StringComparison.Ordinal));
         await Assert.That(published).Contains(static line => line.StartsWith("git version", StringComparison.Ordinal));
@@ -106,11 +105,31 @@ public class GitProcessManagerTests
         await Assert.That(published).IsEmpty();
     }
 
-    /// <summary>Verifies that every finished command signals an update.</summary>
+    /// <summary>Verifies that a command that can change the repository signals an update before its own sequence completes.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RunGit_Finishes_SignalsGitUpdated(CancellationToken cancellationToken)
+    public async Task RunGit_ChangingCommandFinishes_SignalsGitUpdatedBeforeCompleting(CancellationToken cancellationToken)
+    {
+        await using var repository = await TemporaryGitRepository.CreateAsync(cancellationToken);
+        var updates = 0;
+        using var subscription = repository.Process.GitUpdated.Subscribe(_ => updates++);
+        var updatesAtCompletion = -1;
+
+        _ = await repository.Process.RunGit(["tag", "--list"], GitRunOptions.Shown)
+            .Finally(() => updatesAtCompletion = updates)
+            .CollectList()
+            .LastAsync(cancellationToken);
+
+        await Assert.That(updates).IsEqualTo(1);
+        await Assert.That(updatesAtCompletion).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that a read-only command does not signal an update, so views that reload on updates do not loop.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task RunGit_ReadOnlyCommand_DoesNotSignalGitUpdated(CancellationToken cancellationToken)
     {
         await using var repository = await TemporaryGitRepository.CreateAsync(cancellationToken);
         var updates = 0;
@@ -118,7 +137,7 @@ public class GitProcessManagerTests
 
         _ = await repository.GitAsync(["status"], cancellationToken);
 
-        await Assert.That(updates).IsEqualTo(1);
+        await Assert.That(updates).IsEqualTo(0);
     }
 
     /// <summary>Verifies that a missing git executable fails the command.</summary>
@@ -132,7 +151,7 @@ public class GitProcessManagerTests
         {
             using var manager = new GitProcessManager(directory, Path.Combine(directory, "missing-git"));
 
-            await Assert.That(async () => await manager.RunGit([VersionArgument]).ToList().ToTask(cancellationToken)).ThrowsException();
+            await Assert.That(async () => await manager.RunGit([VersionArgument]).CollectList().LastAsync(cancellationToken)).ThrowsException();
         }
         finally
         {

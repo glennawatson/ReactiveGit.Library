@@ -3,10 +3,10 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Globalization;
-using System.Reactive.Linq;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -38,7 +38,7 @@ public sealed class RefLogManager : IRefLogManager
 
         // With --date set, %gd shows the entry as name@{date}, which carries when the branch moved.
         string[] arguments = ["reflog", "show", "--date=iso-strict", "--format=%H%x1f%h%x1f%gd%x1f%gs", branch.FriendlyName, "--"];
-        return _gitProcessManager.RunGit(arguments).Select(ParseEntry);
+        return _gitProcessManager.RunGit(arguments).Map(ParseEntry);
     }
 
     /// <summary>Parses one formatted reflog line.</summary>

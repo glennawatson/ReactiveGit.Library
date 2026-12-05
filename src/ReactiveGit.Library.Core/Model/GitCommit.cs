@@ -41,6 +41,9 @@ public sealed class GitCommit : IEquatable<GitCommit>, IGitIdObject
     /// <summary>Gets the parent commit SHAs.</summary>
     public required IReadOnlyList<string> Parents { get; init; }
 
+    /// <summary>Gets the names that point at this commit, such as <c>HEAD -&gt; main</c>, <c>origin/main</c> and <c>tag: v1.0</c>.</summary>
+    public IReadOnlyList<string> References { get; init; } = [];
+
     /// <inheritdoc/>
     public required string Sha { get; init; }
 

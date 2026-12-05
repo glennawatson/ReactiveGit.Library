@@ -2,10 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.Core.Model;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -36,6 +35,15 @@ public class BranchManagerTests
     /// <summary>The remote name.</summary>
     private const string Origin = "origin";
 
+    /// <summary>The option that prints the checked-out branch name.</summary>
+    private const string ShowCurrent = "--show-current";
+
+    /// <summary>A topic branch name.</summary>
+    private const string Topic = "topic";
+
+    /// <summary>The name a topic branch is renamed to.</summary>
+    private const string Renamed = "renamed";
+
     /// <summary>The main branch as checked out.</summary>
     private static readonly GitBranch Main = new("main", false, true);
 
@@ -48,7 +56,7 @@ public class BranchManagerTests
         await using var repository = await CreateWithOneCommitAsync(cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var current = await branches.CurrentBranch.FirstAsync().ToTask(cancellationToken);
+        var current = await branches.CurrentBranch.FirstAsync(cancellationToken);
 
         await Assert.That(current).IsEqualTo(Main);
     }
@@ -64,7 +72,7 @@ public class BranchManagerTests
         _ = await repository.GitAsync(["checkout", "--detach", sha], cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var current = await branches.CurrentBranch.FirstAsync().ToTask(cancellationToken);
+        var current = await branches.CurrentBranch.FirstAsync(cancellationToken);
 
         await Assert.That(current.FriendlyName).IsEqualTo("HEAD");
     }
@@ -79,7 +87,7 @@ public class BranchManagerTests
         _ = await repository.GitAsync([BranchCommand, FeatureBranch], cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var local = await branches.GetLocalBranches().ToList().ToTask(cancellationToken);
+        var local = await branches.GetLocalBranches().CollectList().LastAsync(cancellationToken);
 
         await Assert.That(local).Count().IsEqualTo(Two);
         await Assert.That(local).Contains(static b => b.FriendlyName == "main" && b.IsCheckedOut);
@@ -97,7 +105,7 @@ public class BranchManagerTests
         var second = await repository.CommitFileAsync(SecondFile, "b", SecondSubject, cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var commits = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).ToList().ToTask(cancellationToken);
+        var commits = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(commits).Count().IsEqualTo(Two);
         await Assert.That(commits[0].Sha).IsEqualTo(second);
@@ -121,7 +129,7 @@ public class BranchManagerTests
         _ = await repository.CommitFileAsync("c.txt", "c", "third", cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var commits = await branches.GetCommitsForBranch(Main, 1, Two, GitLogOptions.None).ToList().ToTask(cancellationToken);
+        var commits = await branches.GetCommitsForBranch(Main, 1, Two, GitLogOptions.None).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(commits).Count().IsEqualTo(Two);
         await Assert.That(commits[0].Sha).IsEqualTo(second);
@@ -138,7 +146,7 @@ public class BranchManagerTests
         _ = await repository.CommitFileAsync(SecondFile, "b", SecondSubject, cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var count = await branches.GetCommitCount(Main).ToTask(cancellationToken);
+        var count = await branches.GetCommitCount(Main).LastAsync(cancellationToken);
 
         await Assert.That(count).IsEqualTo(Two);
     }
@@ -152,9 +160,9 @@ public class BranchManagerTests
         await using var repository = await TemporaryGitRepository.CreateAsync(cancellationToken);
         _ = await repository.CommitFileAsync(FirstFile, "a", "subject\n\nbody line", cancellationToken);
         using var branches = new BranchManager(repository.Process);
-        var commit = await branches.GetCommitsForBranch(null, 0, 1, GitLogOptions.None).FirstAsync().ToTask(cancellationToken);
+        var commit = await branches.GetCommitsForBranch(null, 0, 1, GitLogOptions.None).FirstAsync(cancellationToken);
 
-        var message = await commit.MessageLong.ToList().ToTask(cancellationToken);
+        var message = await commit.MessageLong.CollectList().LastAsync(cancellationToken);
 
         await Assert.That(string.Join('\n', message)).Contains("body line");
     }
@@ -169,9 +177,9 @@ public class BranchManagerTests
         _ = await repository.CommitFileAsync(SecondFile, "b", "later one", cancellationToken);
         _ = await repository.CommitFileAsync("c.txt", "c", "later two", cancellationToken);
         using var branches = new BranchManager(repository.Process);
-        var commits = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).ToList().ToTask(cancellationToken);
+        var commits = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.None).CollectList().LastAsync(cancellationToken);
 
-        var messages = await branches.GetCommitMessagesAfterParent(commits[^1]).ToList().ToTask(cancellationToken);
+        var messages = await branches.GetCommitMessagesAfterParent(commits[^1]).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(messages).IsEquivalentTo(["later two", "later one"]);
     }
@@ -185,9 +193,9 @@ public class BranchManagerTests
         await using var repository = await CreateWithOneCommitAsync(cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var dirtyBefore = await branches.IsWorkingDirectoryDirty().ToTask(cancellationToken);
+        var dirtyBefore = await branches.IsWorkingDirectoryDirty().LastAsync(cancellationToken);
         await repository.WriteFileAsync(FirstFile, "changed", cancellationToken);
-        var dirtyAfter = await branches.IsWorkingDirectoryDirty().ToTask(cancellationToken);
+        var dirtyAfter = await branches.IsWorkingDirectoryDirty().LastAsync(cancellationToken);
 
         await Assert.That(dirtyBefore).IsFalse();
         await Assert.That(dirtyAfter).IsTrue();
@@ -202,10 +210,10 @@ public class BranchManagerTests
         await using var repository = await CreateWithOneCommitAsync(cancellationToken);
         _ = await repository.GitAsync([BranchCommand, FeatureBranch], cancellationToken);
         using var branches = new BranchManager(repository.Process);
-        var seen = branches.CurrentBranch.Take(Two).ToList().ToTask(cancellationToken);
+        var seen = branches.CurrentBranch.Take(Two).CollectList().LastAsync(cancellationToken);
 
-        _ = await branches.CheckoutBranch(new(FeatureBranch, false, false), false).ToTask(cancellationToken);
-        var head = await repository.GitAsync([BranchCommand, "--show-current"], cancellationToken);
+        _ = await branches.CheckoutBranch(new(FeatureBranch, false, false), false).LastAsync(cancellationToken);
+        var head = await repository.GitAsync([BranchCommand, ShowCurrent], cancellationToken);
         var notified = await seen;
 
         await Assert.That(head).IsEquivalentTo([FeatureBranch]);
@@ -222,7 +230,7 @@ public class BranchManagerTests
         await using var repository = await CreateWithOneCommitAsync(cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        var remote = await branches.GetRemoteBranch(Main).ToList().ToTask(cancellationToken);
+        var remote = await branches.GetRemoteBranch(Main).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(remote).IsEmpty();
     }
@@ -240,7 +248,7 @@ public class BranchManagerTests
         _ = await clone.GitAsync(["remote", "set-head", Origin, "main"], cancellationToken);
         using var branches = new BranchManager(clone.Process);
 
-        var remote = await branches.GetRemoteBranches().ToList().ToTask(cancellationToken);
+        var remote = await branches.GetRemoteBranches().CollectList().LastAsync(cancellationToken);
 
         await Assert.That(remote).Count().IsEqualTo(1);
         await Assert.That(remote[0].FriendlyName).IsEqualTo("origin/main");
@@ -256,7 +264,93 @@ public class BranchManagerTests
         await using var repository = await CreateWithOneCommitAsync(cancellationToken);
         using var branches = new BranchManager(repository.Process);
 
-        await Assert.That(await branches.IsMergeConflict().ToTask(cancellationToken)).IsFalse();
+        await Assert.That(await branches.IsMergeConflict().LastAsync(cancellationToken)).IsFalse();
+    }
+
+    /// <summary>Verifies that creating a branch with checkout switches to it and publishes it as the current branch.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CreateBranch_WithCheckout_SwitchesAndPublishesBranch(CancellationToken cancellationToken)
+    {
+        await using var repository = await CreateWithOneCommitAsync(cancellationToken);
+        using var branches = new BranchManager(repository.Process);
+        var current = new List<string>();
+        using var subscription = branches.CurrentBranch.Subscribe(branch => current.Add(branch.FriendlyName));
+
+        _ = await branches.CreateBranch(Topic, null, checkout: true).LastAsync(cancellationToken);
+        var shown = await repository.GitAsync([BranchCommand, ShowCurrent], cancellationToken);
+
+        await Assert.That(shown[0]).IsEqualTo(Topic);
+        await Assert.That(current).Contains(Topic);
+    }
+
+    /// <summary>Verifies that a branch can be created at a commit without switching to it.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CreateBranch_AtStartPointWithoutCheckout_PointsAtCommit(CancellationToken cancellationToken)
+    {
+        await using var repository = await CreateWithOneCommitAsync(cancellationToken);
+        var first = await branchHeadAsync(repository, cancellationToken);
+        _ = await repository.CommitFileAsync(SecondFile, "b", SecondSubject, cancellationToken);
+        using var branches = new BranchManager(repository.Process);
+
+        _ = await branches.CreateBranch("old", first, checkout: false).LastAsync(cancellationToken);
+        var oldSha = await repository.GitAsync(["rev-parse", "old"], cancellationToken);
+        var shown = await repository.GitAsync([BranchCommand, ShowCurrent], cancellationToken);
+
+        await Assert.That(oldSha[0]).IsEqualTo(first.Sha);
+        await Assert.That(shown[0]).IsEqualTo("main");
+
+        static async Task<GitCommit> branchHeadAsync(TemporaryGitRepository repository, CancellationToken cancellationToken)
+        {
+            using var reader = new BranchManager(repository.Process);
+            return await reader.GetCommitsForBranch(null, 0, 1, GitLogOptions.None).FirstAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Verifies that a branch can be renamed and then deleted.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task RenameThenDelete_LocalBranch_RemovesBranch(CancellationToken cancellationToken)
+    {
+        await using var repository = await CreateWithOneCommitAsync(cancellationToken);
+        _ = await repository.GitAsync([BranchCommand, Topic], cancellationToken);
+        using var branches = new BranchManager(repository.Process);
+
+        _ = await branches.RenameBranch(new(Topic, isRemote: false, isCheckedOut: false), Renamed).LastAsync(cancellationToken);
+        var afterRename = await branches.GetLocalBranches().Map(static b => b.FriendlyName).CollectList().LastAsync(cancellationToken);
+        _ = await branches.DeleteBranch(new(Renamed, isRemote: false, isCheckedOut: false), force: false).LastAsync(cancellationToken);
+        var afterDelete = await branches.GetLocalBranches().Map(static b => b.FriendlyName).CollectList().LastAsync(cancellationToken);
+
+        await Assert.That(afterRename).Contains(Renamed);
+        await Assert.That(afterRename).DoesNotContain(Topic);
+        await Assert.That(afterDelete).DoesNotContain(Renamed);
+    }
+
+    /// <summary>Verifies that the full graph lists commits from every branch, with their branch names.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task GetCommitsForBranch_AllReferences_IncludesOtherBranchesAndNames(CancellationToken cancellationToken)
+    {
+        await using var repository = await CreateWithOneCommitAsync(cancellationToken);
+        _ = await repository.GitAsync(["switch", "--create", "side"], cancellationToken);
+        _ = await repository.CommitFileAsync("side.txt", "s", "side work", cancellationToken);
+        _ = await repository.GitAsync(["switch", "main"], cancellationToken);
+        _ = await repository.GitAsync(["tag", "v1"], cancellationToken);
+        using var branches = new BranchManager(repository.Process);
+
+        var commits = await branches.GetCommitsForBranch(null, 0, 0, GitLogOptions.AllReferences | GitLogOptions.TopologicalOrder | GitLogOptions.IncludeMerges)
+            .CollectList()
+            .LastAsync(cancellationToken);
+
+        await Assert.That(commits.Count).IsEqualTo(Two);
+        await Assert.That(commits[0].MessageShort).IsEqualTo("side work");
+        await Assert.That(commits[0].References).IsEquivalentTo(["side"]);
+        await Assert.That(commits[1].References).IsEquivalentTo(["HEAD -> main", "tag: v1"]);
     }
 
     /// <summary>Creates a repository with one commit on <c>main</c>.</summary>

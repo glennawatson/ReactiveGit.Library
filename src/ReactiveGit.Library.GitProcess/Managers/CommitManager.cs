@@ -2,10 +2,13 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
+using System.Runtime.CompilerServices;
+using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.Core.ExtensionMethods;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -25,7 +28,7 @@ public sealed class CommitManager : ICommitManager
     }
 
     /// <inheritdoc/>
-    public IObservable<Unit> Create(string message, GitUserDetails? author, GitUserDetails? committer)
+    public IObservable<RxVoid> Create(string message, GitUserDetails? author, GitUserDetails? committer)
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -43,7 +46,28 @@ public sealed class CommitManager : ICommitManager
         }
 
         // The message goes through standard input so it needs no temporary file or shell quoting.
-        return _gitProcessManager.RunGit(["commit", "--file=-"], new GitRunOptions { EnvironmentVariables = environment, ShowInOutput = true, StandardInput = message })
+        return _gitProcessManager.RunGit(["commit", "--file=-"], GitRunOptions.Shown with { EnvironmentVariables = environment, StandardInput = message })
             .WhenDone();
+    }
+
+    /// <inheritdoc/>
+    public IObservable<RxVoid> Amend(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return _gitProcessManager.RunGit(["commit", "--amend", "--file=-"], GitRunOptions.Shown with { StandardInput = message })
+            .WhenDone();
+    }
+
+    /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public IObservable<string> GetLastMessage()
+    {
+        // rev-parse fails when there is no commit yet, so an empty repository completes without a message.
+        return _gitProcessManager.RunGit(["rev-parse", "--verify", "--quiet", "HEAD"])
+            .Recover<string, GitProcessException>(static _ => Signal.None<string>())
+            .Take(1)
+            .FlatMap(_ => _gitProcessManager.RunGit(["log", "--format=%B", "-n", "1", "HEAD"]).CollectList())
+            .Map(static lines => string.Join('\n', lines).Trim());
     }
 }
