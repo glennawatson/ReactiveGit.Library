@@ -3,14 +3,14 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
-using System.Reactive;
-using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
 using System.Text;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.GitProcess.Compat;
 using ReactiveGit.Library.GitProcess.Helpers;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -37,10 +37,10 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
     private readonly Lock _outputGate = new();
 
     /// <summary>Publishes the output of commands that asked to be shown.</summary>
-    private readonly Subject<string> _gitOutput = new();
+    private readonly Signal<string> _gitOutput = new();
 
     /// <summary>Publishes after each command finishes.</summary>
-    private readonly Subject<Unit> _gitUpdated = new();
+    private readonly Signal<RxVoid> _gitUpdated = new();
 
     /// <summary>The git executable chosen by the caller, or <see langword="null"/> to search for one.</summary>
     private readonly string? _gitExecutablePath;
@@ -66,7 +66,7 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
     public IObservable<string> GitOutput => _gitOutput;
 
     /// <inheritdoc/>
-    public IObservable<Unit> GitUpdated => _gitUpdated;
+    public IObservable<RxVoid> GitUpdated => _gitUpdated;
 
     /// <inheritdoc/>
     public string RepositoryPath { get; }
@@ -83,7 +83,13 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
 
         // Copy now so later changes to the caller's collection cannot change what a later subscription runs.
         string[] arguments = options.IncludeStandardArguments ? [.. StandardArguments, .. gitArguments] : [.. gitArguments];
-        return Observable.Create<string>((observer, token) => RunGitAsync(arguments, options, observer, token));
+
+        // Disposing the subscription cancels the token, which kills git and stops the readers.
+        return Signal.Create<string>(async (observer, token) =>
+        {
+            await RunGitAsync(arguments, options, observer, token).ConfigureAwait(false);
+            return Scope.Empty;
+        });
     }
 
     /// <inheritdoc/>
@@ -145,17 +151,28 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
             PublishOutput($"execute: git {commandText}");
         }
 
+        GitProcessException? failure;
         await _repositoryLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await RunProcessAsync(gitPath, arguments, commandText, options, observer, cancellationToken).ConfigureAwait(false);
+            failure = await RunProcessAsync(gitPath, arguments, commandText, options, observer, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _ = _repositoryLock.Release();
         }
 
-        _gitUpdated.OnNext(Unit.Default);
+        // Watchers hear about the change before the caller sees the command finish, so a caller that refreshes on
+        // completion never reads state older than the watchers do.
+        _gitUpdated.OnNext(RxVoid.Default);
+        if (failure is null)
+        {
+            observer.OnCompleted();
+        }
+        else
+        {
+            observer.OnError(failure);
+        }
     }
 
     /// <summary>Starts git, streams its output and reports how it exited.</summary>
@@ -163,16 +180,21 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
     /// <param name="arguments">The full argument list.</param>
     /// <param name="commandText">The arguments as one string for messages.</param>
     /// <param name="options">The options for this command.</param>
-    /// <param name="observer">Receives each standard output line, then completion or the failure.</param>
+    /// <param name="observer">Receives each standard output line.</param>
     /// <param name="cancellationToken">Kills git and stops reading.</param>
-    /// <returns>A task that completes when git has exited.</returns>
-    private async Task RunProcessAsync(string gitPath, string[] arguments, string commandText, GitRunOptions options, IObserver<string> observer, CancellationToken cancellationToken)
+    /// <returns>The failure, or <see langword="null"/> when git exited with code zero.</returns>
+    private async Task<GitProcessException?> RunProcessAsync(
+        string gitPath,
+        string[] arguments,
+        string commandText,
+        GitRunOptions options,
+        IObserver<string> observer,
+        CancellationToken cancellationToken)
     {
         using var process = new Process { StartInfo = CreateStartInfo(gitPath, arguments, options.EnvironmentVariables, options.StandardInput is not null) };
         if (!process.Start())
         {
-            observer.OnError(new GitProcessException($"Could not start git {commandText}."));
-            return;
+            return new($"Could not start git {commandText}.");
         }
 
         await using var killOnCancel = cancellationToken.UnsafeRegister(static state => KillProcess((Process)state!), process);
@@ -193,16 +215,10 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
 
         if (signal is not null)
         {
-            observer.OnError(new GitProcessException($"git {commandText} was terminated by signal {signal}."));
+            return new($"git {commandText} was terminated by signal {signal}.");
         }
-        else if (exitCode != 0)
-        {
-            observer.OnError(new GitProcessException(commandText, collector.AllOutput, exitCode));
-        }
-        else
-        {
-            observer.OnCompleted();
-        }
+
+        return exitCode != 0 ? new(commandText, collector.AllOutput, exitCode) : null;
     }
 
     /// <summary>Builds the start information for a git process.</summary>

@@ -22,4 +22,7 @@ public enum GitLogOptions
 
     /// <summary>Shows only commits that are not on any other local branch.</summary>
     BranchOnlyAndParent = 1 << 3,
+
+    /// <summary>Includes commits reachable from every local branch, remote branch and tag, as a full commit graph shows.</summary>
+    AllReferences = 1 << 4,
 }

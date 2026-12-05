@@ -2,13 +2,13 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
-using System.Reactive.Linq;
 using System.Runtime.CompilerServices;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.Core.ExtensionMethods;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -47,19 +47,19 @@ public sealed class RebaseManager : IRebaseManager
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public IObservable<Unit> Abort() =>
+    public IObservable<RxVoid> Abort() =>
         _gitProcess.RunGit([RebaseCommand, "--abort"], GitRunOptions.Shown).WhenDone();
 
     /// <inheritdoc/>
-    public IObservable<Unit> ContinueRebase(string? commitMessage)
+    public IObservable<RxVoid> ContinueRebase(string? commitMessage)
     {
         var continueRebase = _gitProcess.RunGit([RebaseCommand, "--continue"], NonInteractiveEditor).WhenDone();
         return string.IsNullOrWhiteSpace(commitMessage)
             ? continueRebase
             : _gitProcess.RunGit(["commit", "--file=-"], GitRunOptions.Shown with { StandardInput = commitMessage })
-            .WhenDone()
-            .Concat(continueRebase)
-            .LastAsync();
+            .IgnoreValues()
+            .Map(static _ => RxVoid.Default)
+            .Chain(continueRebase);
     }
 
     /// <inheritdoc/>
@@ -74,7 +74,7 @@ public sealed class RebaseManager : IRebaseManager
             .Any(path => Directory.Exists(Path.Combine(_gitProcess.RepositoryPath, path)));
 
     /// <inheritdoc/>
-    public IObservable<Unit> Rebase(GitBranch parentBranch)
+    public IObservable<RxVoid> Rebase(GitBranch parentBranch)
     {
         ArgumentNullException.ThrowIfNull(parentBranch);
 
@@ -84,20 +84,20 @@ public sealed class RebaseManager : IRebaseManager
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public IObservable<Unit> Skip() =>
+    public IObservable<RxVoid> Skip() =>
         _gitProcess.RunGit([RebaseCommand, "--skip"], NonInteractiveEditor).WhenDone();
 
     /// <inheritdoc/>
-    public IObservable<Unit> Squash(string newCommitMessage, GitCommit startCommit)
+    public IObservable<RxVoid> Squash(string newCommitMessage, GitCommit startCommit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newCommitMessage);
         ArgumentNullException.ThrowIfNull(startCommit);
 
         // A soft reset keeps every change after the start commit staged, so one commit replaces them all.
         var squash = _gitProcess.RunGit(["reset", "--soft", startCommit.Sha], GitRunOptions.Shown)
-            .WhenDone()
-            .Concat(_gitProcess.RunGit(["commit", "--file=-"], GitRunOptions.Shown with { StandardInput = newCommitMessage }).WhenDone())
-            .LastAsync();
+            .IgnoreValues()
+            .Map(static _ => RxVoid.Default)
+            .Chain(_gitProcess.RunGit(["commit", "--file=-"], GitRunOptions.Shown with { StandardInput = newCommitMessage }).WhenDone());
 
         return WhenWorkingTreeClean(squash);
     }
@@ -106,9 +106,9 @@ public sealed class RebaseManager : IRebaseManager
     /// <param name="operation">The operation.</param>
     /// <returns>The operation, or a failure when the working tree is dirty.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private IObservable<Unit> WhenWorkingTreeClean(IObservable<Unit> operation) =>
+    private IObservable<RxVoid> WhenWorkingTreeClean(IObservable<RxVoid> operation) =>
         _branchManager.IsWorkingDirectoryDirty()
-            .SelectMany(isDirty => isDirty
-                ? Observable.Throw<Unit>(new GitProcessException("The working directory has uncommitted changes."))
+            .FlatMap(isDirty => isDirty
+                ? Signal.Fail<RxVoid>(new GitProcessException("The working directory has uncommitted changes."))
                 : operation);
 }

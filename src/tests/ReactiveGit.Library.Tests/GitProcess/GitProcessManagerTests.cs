@@ -2,10 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests.GitProcess;
 
@@ -54,7 +53,7 @@ public class GitProcessManagerTests
         var lines = await repository.Process
             .RunGit(["hash-object", "--stdin"], GitRunOptions.Default with { StandardInput = "hello\n" })
             .ToList()
-            .ToTask(cancellationToken);
+            .LastAsync(cancellationToken);
 
         // The blob hash of "hello\n" is fixed by git's object format.
         await Assert.That(lines).IsEquivalentTo(["ce013625030ba8dba906f756967f9e9ca394464a"]);
@@ -85,7 +84,7 @@ public class GitProcessManagerTests
         var published = new List<string>();
         using var subscription = repository.Process.GitOutput.Subscribe(published.Add);
 
-        _ = await repository.Process.RunGit([VersionArgument], GitRunOptions.Shown).ToList().ToTask(cancellationToken);
+        _ = await repository.Process.RunGit([VersionArgument], GitRunOptions.Shown).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(published).Contains(static line => line.StartsWith("execute: git ", StringComparison.Ordinal));
         await Assert.That(published).Contains(static line => line.StartsWith("git version", StringComparison.Ordinal));
@@ -132,7 +131,7 @@ public class GitProcessManagerTests
         {
             using var manager = new GitProcessManager(directory, Path.Combine(directory, "missing-git"));
 
-            await Assert.That(async () => await manager.RunGit([VersionArgument]).ToList().ToTask(cancellationToken)).ThrowsException();
+            await Assert.That(async () => await manager.RunGit([VersionArgument]).CollectList().LastAsync(cancellationToken)).ThrowsException();
         }
         finally
         {

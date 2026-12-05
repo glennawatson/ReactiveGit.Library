@@ -2,10 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using ReactiveGit.Library.GitProcess.Managers;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Tests;
 
@@ -103,7 +102,7 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
     /// <returns>The standard output lines.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Task<IList<string>> GitAsync(string[] arguments, CancellationToken cancellationToken) =>
-        Process.RunGit(arguments).ToList().ToTask(cancellationToken);
+        Process.RunGit(arguments).CollectList().LastAsync(cancellationToken);
 
     /// <summary>Writes a file, stages it and commits it.</summary>
     /// <param name="fileName">The file name relative to the working tree.</param>

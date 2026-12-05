@@ -2,8 +2,8 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.Core.Managers;
 
@@ -19,7 +19,7 @@ public interface IBranchManager : IDisposable
     /// <param name="branch">The branch to check out.</param>
     /// <param name="force">Whether to discard local changes that would block the checkout.</param>
     /// <returns>A sequence that emits once when the checkout completes.</returns>
-    IObservable<Unit> CheckoutBranch(GitBranch branch, bool force);
+    IObservable<RxVoid> CheckoutBranch(GitBranch branch, bool force);
 
     /// <summary>Counts the commits reachable from a branch.</summary>
     /// <param name="branchName">The branch.</param>
@@ -68,4 +68,23 @@ public interface IBranchManager : IDisposable
     /// <summary>Checks whether the working tree has uncommitted or untracked changes.</summary>
     /// <returns>A sequence that emits <see langword="true"/> when the working tree is dirty.</returns>
     IObservable<bool> IsWorkingDirectoryDirty();
+
+    /// <summary>Creates a local branch.</summary>
+    /// <param name="name">The new branch name.</param>
+    /// <param name="startPoint">The commit the branch starts at, or <see langword="null"/> for the current commit.</param>
+    /// <param name="checkout"><see langword="true"/> to check out the new branch.</param>
+    /// <returns>A sequence that emits once when the branch is created.</returns>
+    IObservable<RxVoid> CreateBranch(string name, IGitIdObject? startPoint, bool checkout);
+
+    /// <summary>Deletes a local branch.</summary>
+    /// <param name="branch">The branch.</param>
+    /// <param name="force"><see langword="true"/> to delete the branch even when its commits are not merged anywhere else.</param>
+    /// <returns>A sequence that emits once when the branch is deleted.</returns>
+    IObservable<RxVoid> DeleteBranch(GitBranch branch, bool force);
+
+    /// <summary>Renames a local branch.</summary>
+    /// <param name="branch">The branch.</param>
+    /// <param name="newName">The new name.</param>
+    /// <returns>A sequence that emits once when the branch is renamed.</returns>
+    IObservable<RxVoid> RenameBranch(GitBranch branch, string newName);
 }

@@ -2,12 +2,12 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
-using System.Reactive.Linq;
 using ReactiveGit.Library.Core.Exceptions;
 using ReactiveGit.Library.Core.ExtensionMethods;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.GitProcess.Helpers;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -27,19 +27,19 @@ public sealed class RepositoryCreator : IRepositoryCreator
     }
 
     /// <inheritdoc/>
-    public IObservable<Unit> CreateRepository(string directoryPath)
+    public IObservable<RxVoid> CreateRepository(string directoryPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
 
-        return Observable.Defer(() =>
+        return Signal.Lazy(() =>
         {
             if (!Directory.Exists(directoryPath))
             {
-                return Observable.Throw<Unit>(new GitProcessException($"The directory '{directoryPath}' does not exist."));
+                return Signal.Fail<RxVoid>(new GitProcessException($"The directory '{directoryPath}' does not exist."));
             }
 
             return !FileHelper.IsDirectoryEmpty(directoryPath)
-                ? Observable.Throw<Unit>(new GitProcessException($"The directory '{directoryPath}' is not empty."))
+                ? Signal.Fail<RxVoid>(new GitProcessException($"The directory '{directoryPath}' is not empty."))
                 : _processManagerFunc(directoryPath).RunGit(["init"], GitRunOptions.Shown).WhenDone();
         });
     }

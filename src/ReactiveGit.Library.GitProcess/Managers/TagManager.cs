@@ -3,10 +3,11 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Globalization;
-using System.Reactive.Linq;
 using ReactiveGit.Library.Core.Exceptions;
+using ReactiveGit.Library.Core.ExtensionMethods;
 using ReactiveGit.Library.Core.Managers;
 using ReactiveGit.Library.Core.Model;
+using ReactiveUI.Primitives;
 
 namespace ReactiveGit.Library.GitProcess.Managers;
 
@@ -33,7 +34,7 @@ public sealed class TagManager : ITagManager
     {
         // creatordate is the tagger date for annotated tags and the commit date for lightweight tags, which have no tagger.
         string[] arguments = ["for-each-ref", "--format=%(refname:short)%1f%(creatordate:iso-strict)%1f%(objectname)%1f%(objectname:short)", "refs/tags"];
-        return _processManager.RunGit(arguments).Select(ParseTag);
+        return _processManager.RunGit(arguments).Map(ParseTag);
     }
 
     /// <inheritdoc/>
@@ -43,7 +44,38 @@ public sealed class TagManager : ITagManager
 
         return _processManager.RunGit(["for-each-ref", "--format=%(contents)", $"refs/tags/{gitTag.Name}"])
             .ToList()
-            .Select(static lines => string.Join('\n', lines).Trim());
+            .Map(static lines => string.Join('\n', lines).Trim());
+    }
+
+    /// <inheritdoc/>
+    public IObservable<RxVoid> CreateTag(string name, IGitIdObject? target, string? message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        List<string> arguments = ["tag"];
+        var options = GitRunOptions.Shown;
+        if (message is not null)
+        {
+            // The message goes through standard input, which makes git create an annotated tag.
+            arguments.AddRange(["--annotate", "--file=-"]);
+            options = options with { StandardInput = message };
+        }
+
+        arguments.Add(name);
+        if (target is not null)
+        {
+            arguments.Add(target.Sha);
+        }
+
+        return _processManager.RunGit(arguments, options).WhenDone();
+    }
+
+    /// <inheritdoc/>
+    public IObservable<RxVoid> DeleteTag(GitTag gitTag)
+    {
+        ArgumentNullException.ThrowIfNull(gitTag);
+
+        return _processManager.RunGit(["tag", "--delete", gitTag.Name], GitRunOptions.Shown).WhenDone();
     }
 
     /// <summary>Parses one formatted tag line.</summary>

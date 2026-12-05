@@ -2,10 +2,9 @@
 // Glenn Watson and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
-using System.Reactive.Linq;
-using System.Reactive.Threading.Tasks;
 using ReactiveGit.Library.Core.ExtensionMethods;
+using ReactiveUI.Primitives;
+using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveGit.Library.Tests.Core;
 
@@ -24,9 +23,9 @@ public class ObservableExtensionsTests
     [Test]
     public async Task WhenDone_SourceWithValues_EmitsSingleUnit(CancellationToken cancellationToken)
     {
-        var results = await Observable.Range(1, SourceValueCount).WhenDone().ToList().ToTask(cancellationToken);
+        var results = await Signal.Sequence(1, SourceValueCount).WhenDone().CollectList().LastAsync(cancellationToken);
 
-        await Assert.That(results).IsEquivalentTo([Unit.Default]);
+        await Assert.That(results).IsEquivalentTo([RxVoid.Default]);
     }
 
     /// <summary>Verifies that a failing source fails the result instead of emitting.</summary>
@@ -35,9 +34,9 @@ public class ObservableExtensionsTests
     [Test]
     public async Task WhenDone_SourceFails_PropagatesError(CancellationToken cancellationToken)
     {
-        var failing = Observable.Throw<int>(new InvalidOperationException("boom"));
+        var failing = Signal.Fail<int>(new InvalidOperationException("boom"));
 
-        await Assert.That(async () => await failing.WhenDone().ToTask(cancellationToken)).Throws<InvalidOperationException>();
+        await Assert.That(async () => await failing.WhenDone().LastAsync(cancellationToken)).Throws<InvalidOperationException>();
     }
 
     /// <summary>Verifies that a true condition runs the operation and emits once it finishes.</summary>
@@ -47,13 +46,13 @@ public class ObservableExtensionsTests
     public async Task CompleteIfTrue_ConditionTrue_RunsOperation(CancellationToken cancellationToken)
     {
         var ran = false;
-        var operation = Observable.Defer(() =>
+        var operation = Signal.Lazy(() =>
         {
             ran = true;
-            return Observable.Return(Unit.Default);
+            return Signal.Emit(RxVoid.Default);
         });
 
-        var results = await Observable.Return(true).CompleteIfTrue(operation).ToList().ToTask(cancellationToken);
+        var results = await Signal.Emit(true).CompleteIfTrue(operation).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(ran).IsTrue();
         await Assert.That(results).Count().IsEqualTo(1);
@@ -66,13 +65,13 @@ public class ObservableExtensionsTests
     public async Task CompleteIfTrue_ConditionFalse_CompletesWithoutRunning(CancellationToken cancellationToken)
     {
         var ran = false;
-        var operation = Observable.Defer(() =>
+        var operation = Signal.Lazy(() =>
         {
             ran = true;
-            return Observable.Return(Unit.Default);
+            return Signal.Emit(RxVoid.Default);
         });
 
-        var results = await Observable.Return(false).CompleteIfTrue(operation).ToList().ToTask(cancellationToken);
+        var results = await Signal.Emit(false).CompleteIfTrue(operation).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(ran).IsFalse();
         await Assert.That(results).IsEmpty();
@@ -85,13 +84,13 @@ public class ObservableExtensionsTests
     public async Task CompleteIfTrue_SeveralConditionValues_UsesFirstOnly(CancellationToken cancellationToken)
     {
         var runs = 0;
-        var operation = Observable.Defer(() =>
+        var operation = Signal.Lazy(() =>
         {
             runs++;
-            return Observable.Return(Unit.Default);
+            return Signal.Emit(RxVoid.Default);
         });
 
-        _ = await TwoTrueValues.ToObservable().CompleteIfTrue(operation).ToList().ToTask(cancellationToken);
+        _ = await TwoTrueValues.ToObservable(cancellationToken).CompleteIfTrue(operation).CollectList().LastAsync(cancellationToken);
 
         await Assert.That(runs).IsEqualTo(1);
     }
