@@ -1,0 +1,24 @@
+name: "CodeQL Advanced"
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+  - cron: '50 17 * * 2'
+permissions: {}
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  codeql:
+    name: CodeQL
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-codeql.yml@4163d14e04b89a20a15654f746828779d06cd000 # main
+    with:
+      solutionFile: ReactiveGit.Library.slnx
+      csharpRunsOn: ubuntu-latest

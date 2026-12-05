@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="testconfig.json" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReactiveGit.Library.Tests/ReactiveGit.Library.Tests.csproj" />
+  </Folder>
+  <Project Path="ReactiveGit.Library.Core/ReactiveGit.Library.Core.csproj" />
+  <Project Path="ReactiveGit.Library.GitProcess/ReactiveGit.Library.GitProcess.csproj" />
+</Solution>

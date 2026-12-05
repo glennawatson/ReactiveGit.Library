@@ -1,0 +1,10 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>ReactiveGITLibrary.GitProcess</PackageId>
+    <RootNamespace>ReactiveGit.Library.GitProcess</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReactiveGit.Library.Core\ReactiveGit.Library.Core.csproj" />
+  </ItemGroup>
+</Project>
