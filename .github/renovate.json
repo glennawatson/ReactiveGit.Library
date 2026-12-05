@@ -13,9 +13,7 @@
   "timezone": "Australia/Melbourne",
   "prConcurrentLimit": 10,
   "prHourlyLimit": 10,
-  "labels": [
-    "dependencies"
-  ],
+  "labels": ["dependencies"],
   "recreateWhen": "auto",
   "semanticCommits": "enabled",
   "semanticCommitType": "build",
@@ -29,117 +27,64 @@
     {
       "description": "Packages a file-based app pins inline with #:package Name@Version. Versionless #:package lines take their version from Directory.Packages.props, which the nuget manager already reads.",
       "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.cs$/"
-      ],
-      "matchStrings": [
-        "(?m)^#:package\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
-      ],
+      "managerFilePatterns": ["/\\.cs$/"],
+      "matchStrings": ["(?m)^#:package\\s+(?<depName>[^@\\s]+)@(?<currentValue>\\S+)"],
       "datasourceTemplate": "nuget"
     },
     {
       "description": "MSBuild SDKs a file-based app pins inline with #:sdk Name@Version.",
       "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.cs$/"
-      ],
-      "matchStrings": [
-        "(?m)^#:sdk\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
-      ],
+      "managerFilePatterns": ["/\\.cs$/"],
+      "matchStrings": ["(?m)^#:sdk\\s+(?<depName>[^@\\s]+)@(?<currentValue>\\S+)"],
       "datasourceTemplate": "nuget",
       "depTypeTemplate": "msbuild-sdk"
     }
   ],
   "vulnerabilityAlerts": {
-    "schedule": [
-      "at any time"
-    ],
-    "labels": [
-      "dependencies",
-      "security"
-    ]
+    "schedule": ["at any time"],
+    "labels": ["dependencies", "security"]
   },
   "packageRules": [
     {
-      "matchManagers": [
-        "nuget"
-      ],
-      "matchPackageNames": [
-        "StyleSharp.Analyzers",
-        "PerformanceSharp.Analyzers",
-        "SecuritySharp.Analyzers"
-      ],
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["StyleSharp.Analyzers", "PerformanceSharp.Analyzers", "SecuritySharp.Analyzers"],
       "groupName": "build analyzers",
-      "labels": [
-        "dependencies",
-        "build-gate"
-      ]
+      "labels": ["dependencies", "build-gate"]
     },
     {
-      "matchManagers": [
-        "nuget"
-      ],
-      "matchPackageNames": [
-        "/^TUnit(\\.|$)/",
-        "/^Microsoft\\.Testing\\./"
-      ],
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["/^TUnit(\\.|$)/", "/^Microsoft\\.Testing\\./"],
       "groupName": "test runner"
     },
     {
-      "matchManagers": [
-        "nuget"
-      ],
-      "matchPackageNames": [
-        "MinVer"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["MinVer"],
+      "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     },
     {
-      "matchManagers": [
-        "nuget"
-      ],
-      "matchDepTypes": [
-        "dotnet-sdk",
-        "msbuild-sdk"
-      ],
+      "matchManagers": ["nuget"],
+      "matchDepTypes": ["dotnet-sdk", "msbuild-sdk"],
       "dependencyDashboardApproval": true,
       "ignoreUnstable": false
     },
     {
-      "matchManagers": [
-        "github-actions"
-      ],
+      "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions"
     },
     {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "pin",
-        "pinDigest"
-      ],
-      "group": {
-        "commitMessageTopic": "GitHub Actions digests"
-      }
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["pin", "pinDigest"],
+      "group": { "commitMessageTopic": "GitHub Actions digests" }
     },
     {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "glennawatson/actions-common"
-      ],
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["glennawatson/actions-common"],
       "groupName": "shared actions"
     },
     {
       "description": "Keep .NET 10 package entries on 10.x.",
-      "matchDatasources": [
-        "nuget"
-      ],
+      "matchDatasources": ["nuget"],
       "matchPackageNames": [
         "/^Microsoft\\.Extensions\\./",
         "/^Microsoft\\.AspNetCore\\./",
@@ -156,9 +101,7 @@
     },
     {
       "description": "Keep .NET 11 package entries on 11.x.",
-      "matchDatasources": [
-        "nuget"
-      ],
+      "matchDatasources": ["nuget"],
       "matchPackageNames": [
         "/^Microsoft\\.Extensions\\./",
         "/^Microsoft\\.AspNetCore\\./",
