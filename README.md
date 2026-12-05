@@ -245,9 +245,9 @@ var options = GitRunOptions.Default with
 var hash = await git.RunGit(["hash-object", "--stdin"], options).FirstAsync(token);
 ```
 
-- `GitRunOptions.Shown` copies the command and its output to `GitOutput`, for a log or console view.
+- `GitRunOptions.Shown` marks a command the user asked for. It copies the command and its output to `GitOutput`, for a log or console view, and sets `ChangesRepository`.
+- `GitUpdated` emits after each command with `ChangesRepository` set, before the command's own sequence completes. Reads do not trigger it, so a view can reload on `GitUpdated` without reloading after its own reads.
 - `IncludeStandardArguments` (on by default) turns off colour, paging and path quoting so output is plain text.
-- `GitUpdated` emits after each command finishes, before the command's own sequence completes, so a view can refresh.
 
 Commands for one repository run one at a time, so they never compete for git's index lock. Git is started with `GIT_TERMINAL_PROMPT=0`, so it fails rather than waiting for a password nobody can type.
 

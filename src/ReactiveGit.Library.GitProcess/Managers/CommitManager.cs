@@ -46,7 +46,7 @@ public sealed class CommitManager : ICommitManager
         }
 
         // The message goes through standard input so it needs no temporary file or shell quoting.
-        return _gitProcessManager.RunGit(["commit", "--file=-"], new GitRunOptions { EnvironmentVariables = environment, ShowInOutput = true, StandardInput = message })
+        return _gitProcessManager.RunGit(["commit", "--file=-"], GitRunOptions.Shown with { EnvironmentVariables = environment, StandardInput = message })
             .WhenDone();
     }
 

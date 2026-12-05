@@ -163,8 +163,13 @@ public sealed class GitProcessManager : IGitProcessManager, IDisposable
         }
 
         // Watchers hear about the change before the caller sees the command finish, so a caller that refreshes on
-        // completion never reads state older than the watchers do.
-        _gitUpdated.OnNext(RxVoid.Default);
+        // completion never reads state older than the watchers do. Reads are left out, or a view that reloads on
+        // GitUpdated would reload again after every read it makes.
+        if (options.ChangesRepository)
+        {
+            _gitUpdated.OnNext(RxVoid.Default);
+        }
+
         if (failure is null)
         {
             observer.OnCompleted();

@@ -10,11 +10,20 @@ namespace ReactiveGit.Library.GitProcess.Managers;
 [System.Diagnostics.DebuggerDisplay("GitRunOptions: {EnvironmentVariables}")]
 public sealed record GitRunOptions
 {
-    /// <summary>Gets the default options: standard arguments on, output not shown, no extra environment and no input.</summary>
+    /// <summary>Gets the default options for a command that only reads: standard arguments on, output not shown, no extra environment and no input.</summary>
     public static GitRunOptions Default { get; } = new();
 
-    /// <summary>Gets options that copy the command and its output to <see cref="IGitRepositoryManager.GitOutput"/>.</summary>
-    public static GitRunOptions Shown { get; } = new() { ShowInOutput = true };
+    /// <summary>
+    /// Gets options for a command the user asked for, which changes the repository: the command and its output go to
+    /// <see cref="IGitRepositoryManager.GitOutput"/>, and <see cref="IGitRepositoryManager.GitUpdated"/> emits when it finishes.
+    /// </summary>
+    public static GitRunOptions Shown { get; } = new() { ShowInOutput = true, ChangesRepository = true };
+
+    /// <summary>
+    /// Gets a value indicating whether the command can change the repository. Only these commands make
+    /// <see cref="IGitRepositoryManager.GitUpdated"/> emit, so a view that reloads on it does not reload after its own reads.
+    /// </summary>
+    public bool ChangesRepository { get; init; }
 
     /// <summary>Gets the environment variables to set for the git process.</summary>
     public IReadOnlyDictionary<string, string>? EnvironmentVariables { get; init; }

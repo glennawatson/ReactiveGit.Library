@@ -12,7 +12,7 @@ public interface IGitRepositoryManager
     /// <summary>Gets the output lines of commands that asked to be shown.</summary>
     IObservable<string> GitOutput { get; }
 
-    /// <summary>Gets a sequence that emits after each git command finishes.</summary>
+    /// <summary>Gets a sequence that emits after each git command that can change the repository finishes, before the command's own sequence completes.</summary>
     IObservable<RxVoid> GitUpdated { get; }
 
     /// <summary>Gets the path to the repository's working tree.</summary>

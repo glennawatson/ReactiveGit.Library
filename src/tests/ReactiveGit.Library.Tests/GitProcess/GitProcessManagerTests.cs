@@ -105,11 +105,31 @@ public class GitProcessManagerTests
         await Assert.That(published).IsEmpty();
     }
 
-    /// <summary>Verifies that every finished command signals an update.</summary>
+    /// <summary>Verifies that a command that can change the repository signals an update before its own sequence completes.</summary>
     /// <param name="cancellationToken">Cancels the test.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task RunGit_Finishes_SignalsGitUpdated(CancellationToken cancellationToken)
+    public async Task RunGit_ChangingCommandFinishes_SignalsGitUpdatedBeforeCompleting(CancellationToken cancellationToken)
+    {
+        await using var repository = await TemporaryGitRepository.CreateAsync(cancellationToken);
+        var updates = 0;
+        using var subscription = repository.Process.GitUpdated.Subscribe(_ => updates++);
+        var updatesAtCompletion = -1;
+
+        _ = await repository.Process.RunGit(["tag", "--list"], GitRunOptions.Shown)
+            .Finally(() => updatesAtCompletion = updates)
+            .CollectList()
+            .LastAsync(cancellationToken);
+
+        await Assert.That(updates).IsEqualTo(1);
+        await Assert.That(updatesAtCompletion).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that a read-only command does not signal an update, so views that reload on updates do not loop.</summary>
+    /// <param name="cancellationToken">Cancels the test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task RunGit_ReadOnlyCommand_DoesNotSignalGitUpdated(CancellationToken cancellationToken)
     {
         await using var repository = await TemporaryGitRepository.CreateAsync(cancellationToken);
         var updates = 0;
@@ -117,7 +137,7 @@ public class GitProcessManagerTests
 
         _ = await repository.GitAsync(["status"], cancellationToken);
 
-        await Assert.That(updates).IsEqualTo(1);
+        await Assert.That(updates).IsEqualTo(0);
     }
 
     /// <summary>Verifies that a missing git executable fails the command.</summary>
