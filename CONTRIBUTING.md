@@ -27,6 +27,6 @@ Add automated tests for major new functionality. For a bug fix, add or extend a 
 
 ## Submit a pull request
 
-1. Fork the repository and create a branch from `master`.
+1. Fork the repository and create a branch from `main`.
 2. Keep the change focused and follow the repository’s [editor settings](.editorconfig). If the change affects a public API or command line option, update the README.
-3. Open a pull request against `master`. Describe what changes for users, link any related issue, and list the checks you ran.
+3. Open a pull request against `main`. Describe what changes for users, link any related issue, and list the checks you ran.
