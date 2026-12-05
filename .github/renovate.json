@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:best-practices",
+    "helpers:pinGitHubActionDigests",
     ":separateMajorReleases",
     ":combinePatchMinorReleases",
     "group:dotnetMonorepo",
@@ -24,6 +25,31 @@
   "automergeType": "pr",
   "platformAutomerge": false,
   "osvVulnerabilityAlerts": true,
+  "customManagers": [
+    {
+      "description": "Packages a file-based app pins inline with #:package Name@Version. Versionless #:package lines take their version from Directory.Packages.props, which the nuget manager already reads.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/\\.cs$/"
+      ],
+      "matchStrings": [
+        "(?m)^#:package\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
+      ],
+      "datasourceTemplate": "nuget"
+    },
+    {
+      "description": "MSBuild SDKs a file-based app pins inline with #:sdk Name@Version.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/\\.cs$/"
+      ],
+      "matchStrings": [
+        "(?m)^#:sdk\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
+      ],
+      "datasourceTemplate": "nuget",
+      "depTypeTemplate": "msbuild-sdk"
+    }
+  ],
   "vulnerabilityAlerts": {
     "schedule": [
       "at any time"
@@ -39,9 +65,15 @@
         "nuget"
       ],
       "matchPackageNames": [
-        "/^Microsoft\\.CodeAnalysis(\\.|$)/"
+        "StyleSharp.Analyzers",
+        "PerformanceSharp.Analyzers",
+        "SecuritySharp.Analyzers"
       ],
-      "groupName": "Roslyn"
+      "groupName": "build analyzers",
+      "labels": [
+        "dependencies",
+        "build-gate"
+      ]
     },
     {
       "matchManagers": [
@@ -58,27 +90,23 @@
         "nuget"
       ],
       "matchPackageNames": [
-        "/^StyleSharp\\./",
-        "/^PerformanceSharp\\./",
-        "/^SecuritySharp\\./"
-      ],
-      "groupName": "analyzers",
-      "labels": [
-        "dependencies",
-        "build-gate"
-      ]
-    },
-    {
-      "matchManagers": [
-        "nuget"
-      ],
-      "matchPackageNames": [
         "MinVer"
       ],
       "matchUpdateTypes": [
         "major"
       ],
       "dependencyDashboardApproval": true
+    },
+    {
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchDepTypes": [
+        "dotnet-sdk",
+        "msbuild-sdk"
+      ],
+      "dependencyDashboardApproval": true,
+      "ignoreUnstable": false
     },
     {
       "matchManagers": [
@@ -97,6 +125,15 @@
       "group": {
         "commitMessageTopic": "GitHub Actions digests"
       }
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "glennawatson/actions-common"
+      ],
+      "groupName": "shared actions"
     },
     {
       "description": "Keep .NET 10 package entries on 10.x.",
@@ -135,41 +172,6 @@
       "ignoreUnstable": false,
       "groupName": ".NET 11 packages",
       "groupSlug": "dotnet-11"
-    },
-    {
-      "description": "The shared actions are pinned to a main commit; one PR moves every reference.",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "glennawatson/actions-common"
-      ],
-      "groupName": "shared GitHub Actions"
-    }
-  ],
-  "customManagers": [
-    {
-      "description": "Packages a file-based app pins inline with #:package Name@Version. Versionless #:package lines take their version from Directory.Packages.props, which the nuget manager already reads.",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.cs$/"
-      ],
-      "matchStrings": [
-        "(?m)^#:package\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
-      ],
-      "datasourceTemplate": "nuget"
-    },
-    {
-      "description": "MSBuild SDKs a file-based app pins inline with #:sdk Name@Version.",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/\\.cs$/"
-      ],
-      "matchStrings": [
-        "(?m)^#:sdk\\s\u002B(?\u003CdepName\u003E[^@\\s]\u002B)@(?\u003CcurrentValue\u003E\\S\u002B)"
-      ],
-      "datasourceTemplate": "nuget",
-      "depTypeTemplate": "msbuild-sdk"
     }
   ]
 }

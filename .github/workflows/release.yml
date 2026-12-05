@@ -1,141 +1,89 @@
 name: Release
+
 on:
   workflow_dispatch:
     inputs:
       bump:
-        description: "Release increment."
+        description: 'Release level'
         required: true
         type: choice
         options:
-        - "(pick one)"
-        - major
-        - minor
-        - patch
+          - patch
+          - minor
+          - major
+
+      version:
+        description: 'Optional exact version to release, for example 4.8.0. When set it is used instead of the release level.'
+        required: false
+        type: string
+        default: ''
+
+      sourceRef:
+        description: 'Optional git ref (tag/branch/SHA) to release from. Leave blank to release from this branch (normally master).'
+        required: false
+        type: string
+        default: ''
+
 permissions:
   contents: read
-concurrency:
-  group: release
-  cancel-in-progress: false
+  packages: read
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.ver.outputs.version }}
-      tag: ${{ steps.ver.outputs.tag }}
-      source-sha: ${{ github.sha }}
-    steps:
-    - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-        fetch-depth: 0
-    - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        minver-tag-prefix: 'v'
-        minver-minimum-major-minor: '2.0'
-        minver-auto-increment: 'minor'
-        stamp-version: 'false'
-    - name: Compute release version
-      id: ver
-      uses: glennawatson/actions-common/.github/actions/compute-version-and-tag@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        bump: ${{ inputs.bump }}
-        tag-prefix: 'v'
-        push-tag: 'false'
-    - name: Stamp release version
-      uses: glennawatson/actions-common/.github/actions/minver@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        tag-prefix: 'v'
-        minimum-major-minor: '2.0'
-        auto-increment: 'minor'
-        version-override: ${{ steps.ver.outputs.version }}
-    - name: Build
-      uses: glennawatson/actions-common/.github/actions/dotnet-build@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        solution-file: ReactiveGit.Library.slnx
-    - name: Pack
-      shell: bash
-      run: dotnet "pack" "ReactiveGit.Library.slnx" "--no-build" "--configuration" "Release" "-o" "${GITHUB_WORKSPACE}/packages"
-      working-directory: src
-    - name: Upload unsigned packages
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: unsigned-nuget
-        path: packages/*.nupkg
-        if-no-files-found: error
-  sign:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: release
-    permissions:
-      contents: read
-      packages: read
-    env:
-      CERTUM_USER_ID: ${{ secrets.CERTUM_USER_ID }}
-      CERTUM_OTP_URI: ${{ secrets.CERTUM_OTP_URI }}
-      CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
-    steps:
-    - name: Setup .NET Environment
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        stamp-version: false
-        dotnet-versions: 11.0.x
-    - name: Download unsigned packages
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        name: unsigned-nuget
-        path: signed
-    - name: Sign packages with Certum SimplySign
-      uses: glennawatson/actions-common/.github/actions/simplysign@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        packages-glob: 'signed/*.nupkg'
-    - name: Upload signed packages
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: signed-nuget
-        path: signed/*.nupkg
-        if-no-files-found: error
-  publish:
-    needs: [build, sign]
-    runs-on: ubuntu-latest
-    environment:
-      name: release
+  release:
     permissions:
       contents: write
       id-token: write
+      packages: read
+    uses: glennawatson/actions-common/.github/workflows/workflow-common-release.yml@4163d14e04b89a20a15654f746828779d06cd000 # main
+    with:
+      solutionFile: ReactiveGit.Library.slnx
+      buildOs: ubuntu-latest
+      minverTagPrefix: ''
+      minverMinimumMajorMinor: '2.0'
+      minverAutoIncrement: patch
+      bump: ${{ inputs.version == '' && inputs.bump || '' }}
+      versionOverride: ${{ inputs.version }}
+      sourceRef: ${{ inputs.sourceRef }}
+    secrets:
+      CERTUM_USER_ID: ${{ secrets.CERTUM_USER_ID }}
+      CERTUM_OTP_URI: ${{ secrets.CERTUM_OTP_URI }}
+      CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
+
+  publish-nuget:
+    needs: release
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+    permissions:
+      id-token: write
     steps:
-    - name: Setup .NET
-      uses: glennawatson/actions-common/.github/actions/dotnet-environment@4163d14e04b89a20a15654f746828779d06cd000 # main
-      with:
-        stamp-version: false
-        dotnet-versions: 11.0.x
-    - name: Download signed packages
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        name: signed-nuget
-        path: signed
-    - name: NuGet login (OIDC trusted publishing)
-      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
-      id: nuget-login
-      with:
-        user: ${{ secrets.NUGET_USER }}
-    - name: Push to NuGet
-      env:
-        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-      shell: bash
-      run: dotnet nuget push "signed/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+      - name: Download signed packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-nuget
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: NuGet login (OIDC trusted publishing)
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
   create-release:
-    needs:
-    - build
-    - publish
     permissions:
       contents: write
+    needs: [release, publish-nuget]
     uses: glennawatson/actions-common/.github/workflows/workflow-common-create-release.yml@4163d14e04b89a20a15654f746828779d06cd000 # main
     with:
-      version: ${{ needs.build.outputs.version }}
-      tag: ${{ needs.build.outputs.tag }}
-      target: ${{ needs.build.outputs.source-sha }}
-      prerelease: false
-...
+      version: ${{ needs.release.outputs.semver2 }}
+      tag: ${{ needs.release.outputs.tag }}
+      target: ${{ needs.release.outputs.sourceSha }}

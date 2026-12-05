@@ -1,18 +1,22 @@
-name: "CodeQL Advanced"
+name: CodeQL Advanced
+
 on:
   push:
-    branches: [master]
+    branches: [ master ]
   pull_request:
-    branches: [master]
+    branches: [ master ]
   schedule:
-  - cron: '50 17 * * 2'
-permissions: {}
+    - cron: '17 9 * * 2'
+
+permissions:
+  contents: read
+
 concurrency:
   group: codeql-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  codeql:
-    name: CodeQL
+  analyze:
     permissions:
       contents: read
       actions: read
