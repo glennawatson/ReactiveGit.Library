@@ -65,6 +65,9 @@ internal sealed class TemporaryGitRepository : IAsyncDisposable
         await repository.GitAsync([ConfigCommand, "commit.gpgsign", FalseValue], cancellationToken);
         await repository.GitAsync([ConfigCommand, "tag.gpgsign", FalseValue], cancellationToken);
 
+        // Git for Windows turns on line-ending conversion, which would change the file contents the tests compare.
+        await repository.GitAsync([ConfigCommand, "core.autocrlf", FalseValue], cancellationToken);
+
         // Stop git from starting background maintenance that would keep files open after a test ends.
         await repository.GitAsync([ConfigCommand, "gc.auto", "0"], cancellationToken);
         await repository.GitAsync([ConfigCommand, "maintenance.auto", FalseValue], cancellationToken);

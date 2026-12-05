@@ -126,9 +126,8 @@ public sealed class RemoteManager : IRemoteManager
     /// <returns>The remotes in the order git listed them.</returns>
     private static List<GitRemote> ParseRemotes(IList<string> lines)
     {
-        List<string> names = [];
-        var fetchUrls = new Dictionary<string, string>(StringComparer.Ordinal);
-        var pushUrls = new Dictionary<string, string>(StringComparer.Ordinal);
+        var remotes = new List<GitRemote>();
+        var indexByName = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var line in lines)
         {
             var fields = line.Split(['\t', ' '], StringSplitOptions.RemoveEmptyEntries);
@@ -137,19 +136,14 @@ public sealed class RemoteManager : IRemoteManager
                 continue;
             }
 
-            if (!fetchUrls.ContainsKey(fields[0]) && !pushUrls.ContainsKey(fields[0]))
+            if (!indexByName.TryGetValue(fields[0], out var index))
             {
-                names.Add(fields[0]);
+                index = remotes.Count;
+                indexByName[fields[0]] = index;
+                remotes.Add(new(fields[0], string.Empty, string.Empty));
             }
 
-            var urls = fields[2] == "(push)" ? pushUrls : fetchUrls;
-            urls[fields[0]] = fields[1];
-        }
-
-        List<GitRemote> remotes = [with(names.Count)];
-        foreach (var name in names)
-        {
-            remotes.Add(new(name, fetchUrls.GetValueOrDefault(name, string.Empty), pushUrls.GetValueOrDefault(name, string.Empty)));
+            remotes[index] = fields[2] == "(push)" ? remotes[index] with { PushUrl = fields[1] } : remotes[index] with { FetchUrl = fields[1] };
         }
 
         return remotes;
