@@ -154,7 +154,7 @@ public sealed class BranchManager : IBranchManager
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IObservable<bool> IsWorkingDirectoryDirty() =>
-        _gitProcessManager.RunGit(["status", "--porcelain", "--ignore-submodules=dirty", "--untracked-files=all"]).Any();
+        _gitProcessManager.RunGit(["--no-optional-locks", "status", "--porcelain", "--ignore-submodules=dirty", "--untracked-files=all"]).Any();
 
     /// <inheritdoc/>
     public IObservable<RxVoid> CreateBranch(string name, IGitIdObject? startPoint, bool checkout)

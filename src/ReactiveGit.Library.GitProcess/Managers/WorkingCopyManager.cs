@@ -23,6 +23,9 @@ public sealed class WorkingCopyManager : IWorkingCopyManager
     /// <summary>Ends the options so a path that starts with a dash is not read as an option.</summary>
     private const string EndOfOptions = "--";
 
+    /// <summary>Stops <c>git status</c> refreshing the index, so a status read never writes to the repository or wakes a file watcher.</summary>
+    private const string NoOptionalLocks = "--no-optional-locks";
+
     /// <summary>The option that points a command at the staging area.</summary>
     private const string CachedOption = "--cached";
 
@@ -40,7 +43,7 @@ public sealed class WorkingCopyManager : IWorkingCopyManager
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IObservable<GitFileStatus> GetStatus() =>
-        _gitProcessManager.RunGit(["status", "--porcelain=v2", "--untracked-files=all", "--ignore-submodules=dirty"])
+        _gitProcessManager.RunGit([NoOptionalLocks, "status", "--porcelain=v2", "--untracked-files=all", "--ignore-submodules=dirty"])
             .Map(PorcelainStatusParser.Parse)
             .Keep(static status => status is not null)
             .Map(static status => status!);
